@@ -196,6 +196,8 @@ export async function getCustomerDetails(customerId) {
     quantities: {
       shirt_quantity: Number(row.shirt_quantity || 0),
       pant_quantity: Number(row.pant_quantity || 0),
+      shirt_previous_quantities: row.shirt_previous_quantities || [],
+      pant_previous_quantities: row.pant_previous_quantities || [],
     },
     profiles: {
       shirt: {
@@ -275,6 +277,37 @@ export async function saveCustomer(input, customerId) {
   const { data, error } = await query;
   if (error) throw error;
   return data;
+}
+
+export async function saveCustomerEdits(customerId, input) {
+  if (!customerId) throw new Error("A customer is required to save changes.");
+  const name = input.name?.trim();
+  if (!name) throw new Error("Enter the customer name.");
+
+  function normalizeQuantity(value, label, required) {
+    if (value === "" || value == null) {
+      if (required) throw new Error(`${label} quantity is required.`);
+      return null;
+    }
+    const quantity = Number(value);
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) {
+      throw new Error(`${label} quantity must be a positive whole number.`);
+    }
+    return quantity;
+  }
+
+  const shirtProfile = normalizeProfile(customerId, "SHIRT", input.profiles.shirt);
+  const pantProfile = normalizeProfile(customerId, "PANT", input.profiles.pant);
+  const { error } = await supabase.rpc("edit_customer_atomic", {
+    p_customer_id: customerId,
+    p_customer_name: name,
+    p_phone_number: input.phone?.trim() || null,
+    p_shirt_profile: shirtProfile,
+    p_pant_profile: pantProfile,
+    p_shirt_quantity: normalizeQuantity(input.shirtQuantity, "Shirt", input.shirtQuantityEditable),
+    p_pant_quantity: normalizeQuantity(input.pantQuantity, "Pant", input.pantQuantityEditable),
+  });
+  if (error) throw error;
 }
 
 export async function deleteCustomer(customerId) {
