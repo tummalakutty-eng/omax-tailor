@@ -1,5 +1,26 @@
 const currencyFormatters = new Map();
 
+export const paymentMethods = [
+  ["CASH", "Cash"],
+  ["UPI", "UPI"],
+  ["CARD", "Card"],
+  ["BANK_TRANSFER", "Bank Transfer"],
+  ["OTHER", "Other"],
+];
+
+export function normalizeOptionalCurrencyAmount(value, label) {
+  if (value == null || String(value).trim() === "") return null;
+  const amount = Number(value);
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error(`${label} must be a non-negative amount.`);
+  }
+  const cents = Math.round(amount * 100);
+  if (Math.abs(amount * 100 - cents) > 0.0000001) {
+    throw new Error(`${label} must have no more than two decimal places.`);
+  }
+  return cents / 100;
+}
+
 export function calculatePaymentSummary(totalAmount, payments = []) {
   const parsedInput = totalAmount == null || totalAmount === "" ? NaN : Number(totalAmount);
   const parsedTotal = Number.isFinite(parsedInput)

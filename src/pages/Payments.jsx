@@ -1,15 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "../services/supabase";
-import { calculatePaymentSummary, formatCurrency, getPaymentLimitError } from "../utils/paymentUtils";
-
-const paymentMethods = [
-  ["CASH", "Cash"],
-  ["UPI", "UPI"],
-  ["CARD", "Card"],
-  ["BANK_TRANSFER", "Bank Transfer"],
-  ["OTHER", "Other"],
-];
+import { calculatePaymentSummary, formatCurrency, getPaymentLimitError, paymentMethods } from "../utils/paymentUtils";
 
 async function fetchAllRows(table, columns, orderColumn) {
   const rows = [];

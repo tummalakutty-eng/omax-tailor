@@ -175,6 +175,22 @@ The response contains customer fields, summed Shirt/Pant quantities, and reusabl
 - `p_order_status varchar`
 - `p_notes text`
 
+`create_customer_order_with_payment_atomic` creates the customer, order, garments,
+measurement snapshots, and optional advance payment in one transaction. It accepts
+the same customer/order parameters plus:
+
+- `p_total_amount numeric` (optional; blank becomes `0` in `orders.total_amount`)
+- `p_advance_amount numeric` (optional; blank or zero creates no payment row)
+
+When both amounts are provided, the advance cannot exceed the total. The
+`payment_method` is left `NULL` for advances created through this flow.
+
+`edit_customer_with_payment_atomic` accepts the existing customer edit parameters
+(`p_customer_id`, name, phone, both measurement profiles, and both quantities)
+plus optional `p_total_amount` and `p_advance_amount`. It updates the latest order
+total and appends any new advance as another payment row; it never replaces
+existing payment history.
+
 Garment entries use:
 
 ```json

@@ -18,6 +18,10 @@ export default function CustomerForm() {
       setError("Enter the customer name.");
       return;
     }
+    if (!form.phone.trim()) {
+      setError("Enter the customer phone number.");
+      return;
+    }
     navigate("/orders/new", { state: { draftCustomer: { name: form.name.trim(), phone: form.phone.trim() } } });
   }
 
@@ -33,10 +37,10 @@ export default function CustomerForm() {
         <div className="omax-form-icon"><UserRound /></div>
         {error && <div className="alert error" role="alert">{error}</div>}
         <label>Customer Name
-          <input autoFocus value={form.name} onChange={(event) => update("name", event.target.value)} placeholder="Enter customer name" />
+          <input autoFocus required value={form.name} onChange={(event) => update("name", event.target.value)} placeholder="Enter customer name" />
         </label>
         <label>Phone Number
-          <input type="tel" value={form.phone} onChange={(event) => update("phone", event.target.value)} placeholder="Enter phone number" />
+          <input type="tel" required value={form.phone} onChange={(event) => update("phone", event.target.value)} placeholder="Enter phone number" />
         </label>
         <button className="primary-button omax-flow-next" type="submit">Add <ArrowRight size={18} /></button>
       </form>

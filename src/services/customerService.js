@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { normalizeOptionalCurrencyAmount } from "../utils/paymentUtils";
 
 const measurementFields = [1, 2, 3, 4, 5, 6].map((number) => `measurement_${number}`);
 
@@ -120,11 +121,25 @@ export async function listCustomersPage(search = "", page = 1, pageSize = 12) {
   if (ids.length) {
     const { data: orderRows, error: orderError } = await supabase
       .from("orders")
-      .select("customer_id, order_garments(garment_type, quantity)")
+      .select("customer_id, total_amount, order_garments(garment_type, quantity), payments(amount)")
       .in("customer_id", ids);
     if (orderError) throw orderError;
     for (const order of orderRows || []) {
-      const totals = quantities.get(order.customer_id) || { shirt_quantity: 0, pant_quantity: 0 };
+      const totals = quantities.get(order.customer_id) || {
+        shirt_quantity: 0,
+        pant_quantity: 0,
+        total_amount: 0,
+        advance_paid: 0,
+        has_payment_details: false,
+      };
+      const totalAmount = Number(order.total_amount || 0);
+      totals.total_amount += totalAmount;
+      for (const payment of order.payments || []) {
+        const amount = Number(payment.amount || 0);
+        totals.advance_paid += amount;
+        if (amount > 0) totals.has_payment_details = true;
+      }
+      if (totalAmount > 0) totals.has_payment_details = true;
       for (const garment of order.order_garments || []) {
         const quantity = Math.max(0, Number(garment.quantity || 1));
         if (garment.garment_type === "SHIRT") totals.shirt_quantity += quantity;
@@ -137,7 +152,13 @@ export async function listCustomersPage(search = "", page = 1, pageSize = 12) {
   return {
     rows: rows.map((row) => ({
       ...row,
-      ...(quantities.get(row.customer_id) || { shirt_quantity: 0, pant_quantity: 0 }),
+      ...(quantities.get(row.customer_id) || {
+        shirt_quantity: 0,
+        pant_quantity: 0,
+        total_amount: 0,
+        advance_paid: 0,
+        has_payment_details: false,
+      }),
     })),
     total: count || 0,
   };
@@ -181,12 +202,29 @@ export async function getCustomerGarmentQuantities(customerId) {
 }
 
 export async function getCustomerDetails(customerId) {
-  const { data, error } = await supabase.rpc("get_customer_details", {
-    p_customer_id: customerId,
-  });
-  if (error) throw error;
+  const [detailsResult, ordersResult] = await Promise.all([
+    supabase.rpc("get_customer_details", {
+      p_customer_id: customerId,
+    }),
+    supabase
+      .from("orders")
+      .select("order_id, total_amount, created_at, payments(amount)")
+      .eq("customer_id", customerId)
+      .order("created_at", { ascending: false })
+      .order("order_id", { ascending: false })
+      .limit(1),
+  ]);
+  if (detailsResult.error) throw detailsResult.error;
+  if (ordersResult.error) throw ordersResult.error;
+  const data = detailsResult.data;
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) return null;
+  const latestOrder = ordersResult.data?.[0] || null;
+  const advancePaid = (latestOrder?.payments || []).reduce(
+    (total, payment) => total + Number(payment.amount || 0),
+    0
+  );
+  const totalAmount = latestOrder ? Number(latestOrder.total_amount || 0) : 0;
   return {
     customer: {
       customer_id: row.customer_id,
@@ -198,6 +236,12 @@ export async function getCustomerDetails(customerId) {
       pant_quantity: Number(row.pant_quantity || 0),
       shirt_previous_quantities: row.shirt_previous_quantities || [],
       pant_previous_quantities: row.pant_previous_quantities || [],
+    },
+    payment_details: {
+      order_id: latestOrder?.order_id || null,
+      total_amount: totalAmount,
+      advance_paid: advancePaid,
+      has_payment_details: totalAmount > 0 || advancePaid > 0,
     },
     profiles: {
       shirt: {
@@ -298,7 +342,24 @@ export async function saveCustomerEdits(customerId, input) {
 
   const shirtProfile = normalizeProfile(customerId, "SHIRT", input.profiles.shirt);
   const pantProfile = normalizeProfile(customerId, "PANT", input.profiles.pant);
-  const { error } = await supabase.rpc("edit_customer_atomic", {
+  const enteredTotal = normalizeOptionalCurrencyAmount(input.totalAmount, "Total Amount");
+  const requestedTotal = input.orderId ? enteredTotal ?? 0 : enteredTotal;
+  const originalTotal = Number(input.originalTotalAmount || 0);
+  const totalAmount = input.orderId && requestedTotal === originalTotal
+    ? null
+    : requestedTotal;
+  const advanceAmount = normalizeOptionalCurrencyAmount(input.advanceAmount, "Advance Amount");
+  const previousPaid = Number(input.previousAdvancePaid || 0);
+  if (totalAmount !== null && totalAmount < previousPaid) {
+    throw new Error("Total amount cannot be less than payments already recorded.");
+  }
+  if (advanceAmount > 0) {
+    const total = totalAmount ?? originalTotal;
+    if (previousPaid + advanceAmount > total) {
+      throw new Error("Advance amount cannot exceed the remaining order balance.");
+    }
+  }
+  const { error } = await supabase.rpc("edit_customer_with_payment_atomic", {
     p_customer_id: customerId,
     p_customer_name: name,
     p_phone_number: input.phone?.trim() || null,
@@ -306,6 +367,8 @@ export async function saveCustomerEdits(customerId, input) {
     p_pant_profile: pantProfile,
     p_shirt_quantity: normalizeQuantity(input.shirtQuantity, "Shirt", input.shirtQuantityEditable),
     p_pant_quantity: normalizeQuantity(input.pantQuantity, "Pant", input.pantQuantityEditable),
+    p_total_amount: totalAmount,
+    p_advance_amount: advanceAmount,
   });
   if (error) throw error;
 }

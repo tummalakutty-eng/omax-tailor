@@ -61,8 +61,9 @@ function normalizeGarment(garment) {
         const value = measurements[`measurement_${number}`];
         if (value === "" || value == null) return [`measurement_${number}`, null];
         const numeric = Number(value);
-        if (!Number.isFinite(numeric)) {
-          throw new Error(`Measurement ${number} must be a valid number.`);
+        if (!Number.isFinite(numeric) || numeric < 0
+          || Math.abs(numeric * 4 - Math.round(numeric * 4)) > 0.0000001) {
+          throw new Error(`Measurement ${number} must be a non-negative quarter-inch value.`);
         }
         return [`measurement_${number}`, numeric];
       }),

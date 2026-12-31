@@ -9,6 +9,7 @@ import {
   saveCustomerEdits,
 } from "../services/customerService";
 import { decimalToFraction } from "../utils/measurementUtils";
+import { formatCurrency } from "../utils/paymentUtils";
 
 function displayMeasurement(value) {
   return value == null || value === "" ? "—" : `${decimalToFraction(value)} in`;
@@ -40,6 +41,13 @@ function makeDraft(details) {
       : null,
     shirtQuantityEditable: details.quantities.shirt_quantity > 0,
     pantQuantityEditable: details.quantities.pant_quantity > 0,
+    orderId: details.payment_details?.order_id || null,
+    totalAmount: details.payment_details?.order_id
+      ? String(details.payment_details.total_amount || 0)
+      : "",
+    originalTotalAmount: details.payment_details?.total_amount || 0,
+    previousAdvancePaid: details.payment_details?.advance_paid || 0,
+    advanceAmount: "",
   };
 }
 
@@ -200,7 +208,14 @@ export default function CustomerHistory() {
             <article className="omax-customer-card" key={row.customer_id}>
               <button className="omax-customer-open" type="button" onClick={() => openCustomer(row)}>
                 <span className="omax-customer-avatar">{(row.customer_name || "C").charAt(0).toUpperCase()}</span>
-                <span className="omax-customer-main"><strong>{row.customer_name || "Unnamed customer"}</strong><small>{row.phone_number || "—"}</small></span>
+                <span className="omax-customer-main">
+                  <strong>{row.customer_name || "Unnamed customer"}</strong>
+                  <small>{row.phone_number || "—"}</small>
+                  {row.has_payment_details && <small className="omax-customer-payment">
+                    <span>Total {formatCurrency(row.total_amount)}</span>
+                    <span>Advance Paid {formatCurrency(row.advance_paid)}</span>
+                  </small>}
+                </span>
                 <span className="omax-customer-counts"><span><b>{row.shirt_quantity}</b> Shirts</span><span><b>{row.pant_quantity}</b> Pants</span></span>
               </button>
               <button className="omax-customer-edit" type="button" aria-label={`Edit ${row.customer_name || "customer"}`} title="Edit customer" onClick={() => openCustomer(row, true)}>
@@ -243,6 +258,25 @@ export default function CustomerHistory() {
                       </label>
                       <p className="omax-quantity-history">Current Pant Quantity: {modal.quantities.pant_quantity || "—"}<br />Previous Pant Quantities: {modal.quantities.pant_previous_quantities.join(", ") || "—"}{modal.quantities.pant_quantity === 0 && <><br />No pant order is available to update.</>}</p>
                     </section>
+                    <section className="omax-edit-payment">
+                      <h3>Payment Details</h3>
+                      {!draft.orderId && <p className="omax-quantity-history">No order is available for payment details.</p>}
+                      {draft.orderId && <>
+                        <div className="omax-edit-payment-grid">
+                          <label>Total Amount (₹)
+                            <input type="number" min="0" step="0.01" value={draft.totalAmount} onChange={(event) => updateDraft("totalAmount", event.target.value)} />
+                          </label>
+                          <label>Add Advance Amount (₹)
+                            <input type="number" min="0" step="0.01" value={draft.advanceAmount} onChange={(event) => updateDraft("advanceAmount", event.target.value)} />
+                          </label>
+                        </div>
+                        <p className="omax-quantity-history">
+                          Previously Paid: {formatCurrency(draft.previousAdvancePaid)}<br />
+                          Remaining Balance: {formatCurrency(Number(draft.totalAmount || 0) - Number(draft.previousAdvancePaid || 0) - Number(draft.advanceAmount || 0))}
+                          <br />A new advance is added to payment history; existing payments are preserved.
+                        </p>
+                      </>}
+                    </section>
                   </fieldset>
                   <div className="omax-edit-actions">
                     <button className="secondary-button" type="button" disabled={saving} onClick={() => { setDraft(makeDraft(modal)); setEditing(false); setSaveError(""); }}>Cancel</button>
@@ -254,6 +288,11 @@ export default function CustomerHistory() {
                   <header className="omax-modal-header"><span className="omax-customer-avatar">{(modal.customer?.customer_name || "C").charAt(0).toUpperCase()}</span><div><h2>{modal.customer?.customer_name || "Unnamed customer"}</h2><p>{modal.customer?.phone_number || "—"}</p></div></header>
                   <section className="omax-modal-garment"><div className="omax-modal-garment-heading"><h3>Shirt Details</h3></div><p className="omax-quantity-history">Current Shirt Quantity: {modal.quantities.shirt_quantity || "—"}<br />Previous Shirt Quantities: {modal.quantities.shirt_previous_quantities.join(", ") || "—"}</p><MeasurementGrid profile={modal.profiles.shirt} /><div className="omax-modal-options"><span>Design: <b>{modal.profiles.shirt.design_type || "—"}</b></span><span>Inner Pocket: <b>{modal.profiles.shirt.inner_pocket || "—"}</b></span><span>Sleeve: <b>{modal.profiles.shirt.sleeve_type || "—"}</b></span></div></section>
                   <section className="omax-modal-garment"><div className="omax-modal-garment-heading"><h3>Pant Details</h3></div><p className="omax-quantity-history">Current Pant Quantity: {modal.quantities.pant_quantity || "—"}<br />Previous Pant Quantities: {modal.quantities.pant_previous_quantities.join(", ") || "—"}</p><MeasurementGrid profile={modal.profiles.pant} /><div className="omax-modal-options"><span>Inner Pocket: <b>{modal.profiles.pant.inner_pocket || "—"}</b></span><span>Pocket Position: <b>{modal.profiles.pant.pocket_position || "—"}</b></span></div></section>
+                  {modal.payment_details?.has_payment_details && <section className="omax-modal-garment omax-payment-readonly">
+                    <div className="omax-modal-garment-heading"><h3>Payment Details</h3></div>
+                    <div><span>Total Amount</span><strong>{formatCurrency(modal.payment_details.total_amount)}</strong></div>
+                    <div><span>Advance Paid</span><strong>{formatCurrency(modal.payment_details.advance_paid)}</strong></div>
+                  </section>}
                   <div className="omax-edit-actions"><button className="secondary-button" type="button" onClick={closeModal}>Close</button><button className="primary-button" type="button" onClick={() => { setSuccess(""); setSaveError(""); setEditing(true); }}>Edit Customer</button></div>
                 </>
               )

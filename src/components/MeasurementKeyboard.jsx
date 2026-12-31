@@ -41,18 +41,18 @@ export default function MeasurementKeyboard({ label, initialValue, onCancel, onD
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={`Enter ${label}`}>
       <div className="calculator">
-        <div className="calculator-header"><div><span>Measurement</span><strong>{label}</strong></div><button onClick={onCancel} aria-label="Close"><X /></button></div>
+        <div className="calculator-header"><div><span>Measurement</span><strong>{label}</strong></div><button type="button" onClick={onCancel} aria-label="Close"><X /></button></div>
         <div className="calculator-display"><strong>{display || "—"}</strong><span>{value ? "inches" : "Enter measurement"}</span></div>
         {error && <div className="alert error" role="alert">{error}</div>}
         <div className="calculator-grid">
-          {["7","8","9","4","5","6","1","2","3","0","."].map((key) => <button key={key} onClick={() => add(key)}>{key === "." ? "Decimal" : key}</button>)}
-          <button onClick={() => { setError(""); setValue((current) => current.slice(0, -1)); }}><Delete size={20} /></button>
-          {["1/4","1/2","3/4"].map((key) => <button key={key} className="fraction" onClick={() => add(key)}>{key}</button>)}
+          {["7","8","9","4","5","6","1","2","3","0","."].map((key) => <button type="button" key={key} onClick={() => add(key)}>{key === "." ? "Decimal" : key}</button>)}
+          <button type="button" onClick={() => { setError(""); setValue((current) => current.slice(0, -1)); }}><Delete size={20} /></button>
+          {["1/4","1/2","3/4"].map((key) => <button type="button" key={key} className="fraction" onClick={() => add(key)}>{key}</button>)}
         </div>
         <div className="calculator-actions">
-          <button className="secondary-button" onClick={() => { setError(""); setValue(""); }}>Clear</button>
-          <button className="secondary-button" onClick={onCancel}>Cancel</button>
-          <button className="primary-button" onClick={finish}>Done</button>
+          <button type="button" className="secondary-button" onClick={() => { setError(""); setValue(""); }}>Clear</button>
+          <button type="button" className="secondary-button" onClick={onCancel}>Cancel</button>
+          <button type="button" className="primary-button" onClick={finish}>Done</button>
         </div>
       </div>
     </div>
